@@ -34,4 +34,7 @@ interface IosHost {
 
     /** Plant den Hintergrundabgleich frühestens nach [intervalMinutes] oder bricht ihn ab. */
     fun scheduleRefresh(enabled: Boolean, intervalMinutes: Int)
+
+    /** Stand für das Homescreen-Widget (JSON, siehe WidgetSnapshot). */
+    fun updateWidget(json: String)
 }

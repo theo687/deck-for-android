@@ -11,7 +11,10 @@ struct DeckApplication: App {
             RootView().ignoresSafeArea()
         }
         .onChange(of: scenePhase) { phase in
-            if phase == .background { AppServices.host.submitRefresh() }
+            if phase == .background {
+                AppServices.host.submitRefresh()
+                AppServices.shared.publishWidget()
+            }
         }
         .backgroundTask(.appRefresh(DeckHost.refreshTask)) {
             await backgroundRefresh()

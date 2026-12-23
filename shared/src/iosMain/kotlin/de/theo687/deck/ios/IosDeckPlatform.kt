@@ -20,10 +20,13 @@ internal class IosDeckPlatform(
     settingsStore: KeyValueStore,
     override val meta: KeyValueStore,
     private val daoFor: (Int) -> DeckDao,
+    private val writeWidget: suspend () -> Unit,
 ) : DeckPlatform {
     override val settings = AppSettings(settingsStore)
     override fun credentials(slot: Int) = host.credentials(slot)
     override fun dao(slot: Int) = daoFor(slot)
+
+    override suspend fun refreshWidgets() = writeWidget()
 
     override fun scheduleSync(settings: SettingsState, loggedIn: Boolean) {
         // Nach erfolgreicher Anmeldung liegt der Browser noch über der App.

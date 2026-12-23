@@ -47,6 +47,10 @@ https://raw.githubusercontent.com/theo687/deck-client/sidestore/apps.json
 
 Danach erscheint Deck in der Quelle, neue Releases (auch Betas) bietet SideStore als Update an. Die Quelle entsteht beim ersten Release mit IPA.
 
+### Widget
+
+Beim Installieren fragt SideStore nach den App-Erweiterungen: **behalten**, sonst fehlt das Widget. Mit einer kostenlosen Apple-ID zählt das Widget als zweite App-ID (höchstens 10 in 7 Tagen). Danach die App einmal öffnen und das Widget „Aufgaben“ zum Homescreen hinzufügen.
+
 ## Lokal signiert bauen
 
 Dieselben Werte als Umgebungsvariablen (`DECK_KEYSTORE_FILE`, `DECK_KEYSTORE_PASSWORD`, `DECK_KEY_ALIAS`, `DECK_KEY_PASSWORD`) setzen und `gradlew.bat assembleRelease` ausführen.

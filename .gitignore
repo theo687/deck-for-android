@@ -13,3 +13,6 @@
 *.keystore
 /iosApp/Deck.xcodeproj/
 /iosApp/Deck/Info.plist
+/iosApp/DeckWidget/Info.plist
+/iosApp/Deck/Deck.entitlements
+/iosApp/DeckWidget/DeckWidget.entitlements

@@ -14,8 +14,11 @@ import de.theo687.deck.data.local.DeckDatabase
 import de.theo687.deck.data.local.createDeckDatabase
 import de.theo687.deck.ui.common.BackDispatcher
 import de.theo687.deck.ui.common.statusBarListener
+import de.theo687.deck.widget.WidgetSnapshot
+import de.theo687.deck.widget.widgetSnapshot
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import platform.UIKit.UIViewController
 
 /** Einstiegspunkt für die Swift-Hülle. Genau eine Instanz pro Prozess. */
@@ -26,7 +29,7 @@ class DeckIos(
     private val databasePath: String,
 ) {
     private val databases = mutableMapOf<Int, DeckDatabase>()
-    private val platform = IosDeckPlatform(host, settingsStore, metaStore, ::dao)
+    private val platform = IosDeckPlatform(host, settingsStore, metaStore, ::dao, ::writeWidget)
     private val accounts = Accounts(platform)
     private val viewModel by lazy { MainViewModel(platform) }
     private val scope = MainScope()
@@ -50,11 +53,25 @@ class DeckIos(
             var success = false
             try {
                 success = runCatching { backgroundSync(platform, accounts, host) }.getOrDefault(false)
+                runCatching { writeWidget() }
             } finally {
                 done(success)
             }
         }
         return { job.cancel() }
+    }
+
+    /** Beim Verlassen der App: erst dann ist das Widget wieder zu sehen. */
+    fun publishWidget() {
+        scope.launch { runCatching { writeWidget() } }
+    }
+
+    private suspend fun writeWidget() {
+        val account = accounts.active()
+        val dao = account?.let { accounts.dao(it.slot) }
+        val rows = account?.let { accounts.look(it.slot).recolor(dao!!.taskRowsOnce()) }.orEmpty()
+        val snapshot = widgetSnapshot(rows, dao?.allAssignees().orEmpty(), account?.name, platform.settings.load())
+        host.updateWidget(Json.encodeToString(WidgetSnapshot.serializer(), snapshot))
     }
 
     fun viewController(): UIViewController {

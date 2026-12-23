@@ -4,6 +4,7 @@ import SafariServices
 import Shared
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// Apple-Frameworks für die gemeinsame App. Aufrufe kommen aus Kotlin auf dem Hauptthread.
 final class DeckHost: NSObject, IosHost, QLPreviewControllerDataSource {
@@ -99,6 +100,16 @@ final class DeckHost: NSObject, IosHost, QLPreviewControllerDataSource {
             try BGTaskScheduler.shared.submit(request)
         } catch {
             NSLog("Hintergrundabgleich nicht planbar: %@", error.localizedDescription)
+        }
+    }
+
+    func updateWidget(json: String) {
+        guard let file = AppGroup.snapshotFile else { return }
+        do {
+            try json.write(to: file, atomically: true, encoding: .utf8)
+            WidgetCenter.shared.reloadAllTimelines()
+        } catch {
+            NSLog("Widget-Stand nicht geschrieben: %@", error.localizedDescription)
         }
     }
 

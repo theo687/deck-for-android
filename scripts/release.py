@@ -55,7 +55,7 @@ def source(releases):
         "iconURL": ICON,
         "tintColor": "#A9C4EB",
         "category": "utilities",
-        "appPermissions": {"entitlements": [], "privacy": {}},
+        "appPermissions": {"entitlements": ["com.apple.security.application-groups"], "privacy": {}},
         "versions": versions,
     }
     return {

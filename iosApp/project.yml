@@ -4,12 +4,24 @@ options:
   bundleIdPrefix: de.theo687
   deploymentTarget:
     iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ARCHS: arm64
 targets:
   Deck:
     type: application
     platform: iOS
-    sources: [Deck]
+    sources: [Deck, AppGroup]
     scheme: {}
+    dependencies:
+      - target: DeckWidget
+    entitlements:
+      path: Deck/Deck.entitlements
+      properties:
+        com.apple.security.application-groups: [group.de.theo687.deck]
     info:
       path: Deck/Info.plist
       properties:
@@ -19,16 +31,14 @@ targets:
         # Ohne diesen Schlüssel bricht Compose Multiplatform beim Start ab.
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
+        # SideStore benennt die App Group beim Signieren um und trägt die neuen Namen hier ein.
+        ALTAppGroups: [group.de.theo687.deck]
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [de.theo687.deck.refresh]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.theo687.deck
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        TARGETED_DEVICE_FAMILY: "1"
-        ARCHS: arm64
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
         OTHER_LDFLAGS: $(inherited) -framework Shared -lsqlite3
@@ -37,3 +47,23 @@ targets:
       - name: Kotlin-Framework bauen
         script: cd "$SRCROOT/.." && ./gradlew :shared:embedAndSignAppleFrameworkForXcode
         basedOnDependencyAnalysis: false
+  DeckWidget:
+    type: app-extension
+    platform: iOS
+    sources: [DeckWidget, AppGroup]
+    info:
+      path: DeckWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Deck
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ALTAppGroups: [group.de.theo687.deck]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: DeckWidget/DeckWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.de.theo687.deck]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.theo687.deck.widget
