@@ -135,6 +135,7 @@ fun BoardScreen(
     onBack: () -> Unit,
     onShift: (cardId: Long, delta: Int) -> Unit,
     onMove: (cardId: Long, stackId: Long) -> Unit,
+    onDelete: (cardId: Long) -> Unit,
     onOpenCard: (Long) -> Unit,
     onCreate: (stackId: Long, title: String, dueEpochDay: Long?) -> Unit,
     /** Vom Board-Widget: sofort das Blatt „Neue Karte“ öffnen. */
@@ -223,7 +224,7 @@ fun BoardScreen(
                                     BoardCard(
                                         card, byCard[card.id].orEmpty(), today, color, doneStack, Modifier.animateItem().dealIn(n),
                                         stacks = stacks, isFirst = n == 0, isLast = n == list.lastIndex,
-                                        onOpen = { onOpenCard(card.id) }, onShift = { onShift(card.id, it) }, onMove = { onMove(card.id, it) },
+                                        onOpen = { onOpenCard(card.id) }, onShift = { onShift(card.id, it) }, onMove = { onMove(card.id, it) }, onDelete = { onDelete(card.id) },
                                     )
                                 }
                             }
@@ -337,10 +338,12 @@ private fun RailItem(label: String, icon: DrawableResource, onClick: () -> Unit)
 @Composable
 private fun BoardCard(
     card: CardEntity, people: List<CardAssigneeEntity>, today: Long, color: Color, inDoneStack: Boolean, modifier: Modifier,
-    stacks: List<StackEntity>, isFirst: Boolean, isLast: Boolean, onOpen: () -> Unit, onShift: (Int) -> Unit, onMove: (Long) -> Unit,
+    stacks: List<StackEntity>, isFirst: Boolean, isLast: Boolean, onOpen: () -> Unit, onShift: (Int) -> Unit, onMove: (Long) -> Unit, onDelete: () -> Unit,
 ) {
     val c = DeckTheme.colors
     var menu by rememberSaveable(card.id) { mutableStateOf(false) }
+    var askDelete by rememberSaveable(card.id) { mutableStateOf(false) }
+    if (askDelete) DeleteCardDialog(card.title, onConfirm = { askDelete = false; onDelete() }, onDismiss = { askDelete = false })
     Box(modifier.padding(bottom = 10.dp)) {
         CardFace(
             title = card.title, due = card.dueEpochDay, done = card.done || inDoneStack, today = today, boardColor = color,
@@ -356,6 +359,8 @@ private fun BoardCard(
             stacks.filter { it.id != card.stackId }.forEach { s ->
                 DropdownMenuItem(text = { Text(s.title) }, onClick = { menu = false; onMove(s.id) }, modifier = Modifier.heightIn(min = 48.dp))
             }
+            HorizontalDivider(color = c.line)
+            DropdownMenuItem(text = { Text("Löschen", color = c.err) }, onClick = { menu = false; askDelete = true }, modifier = Modifier.heightIn(min = 48.dp))
         }
     }
 }
@@ -408,7 +413,7 @@ private fun NewCardSheet(
     val focus = remember { FocusRequester() }
     val submit = { if (text.isNotBlank() && stacks.isNotEmpty()) onCreate(stacks[stackIdx.coerceIn(0, stacks.lastIndex)].id, text.trim(), dues[dueIdx].second) }
     ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = onDismiss, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = null,
     ) {
         Column(Modifier.navigationBarsPadding()) {

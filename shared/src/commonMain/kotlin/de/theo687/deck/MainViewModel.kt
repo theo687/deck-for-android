@@ -186,6 +186,15 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
         viewModelScope.launch { repo.moveCard(cardId, stackId) }
     }
 
+    fun deleteCard(cardId: Long) {
+        val repo = repository.value ?: return
+        viewModelScope.launch {
+            repo.deleteCard(cardId)
+            refreshWidget()
+            _events.emit(UiEvent.Message("Karte gelöscht"))
+        }
+    }
+
     fun updateCard(cardId: Long, title: String, description: String, dueEpochDay: Long?) {
         val repo = repository.value ?: return
         viewModelScope.launch { repo.updateCard(cardId, title, description, dueEpochDay) }

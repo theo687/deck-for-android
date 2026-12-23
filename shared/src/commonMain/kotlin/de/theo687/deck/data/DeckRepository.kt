@@ -165,7 +165,6 @@ class DeckRepository(
         runCatching { flushQueue() }
     }
 
-    /** Nur online: legt die Karte an und lädt den Bestand neu. */
     /** Verschiebt die Karte innerhalb ihres Stapels um [delta] Plätze (−1 = nach oben); offlinefähig über die Warteschlange. */
     suspend fun shiftCard(cardId: Long, delta: Int) {
         val card = dao.card(cardId) ?: return
@@ -179,6 +178,16 @@ class DeckRepository(
         runCatching { flushQueue() }
     }
 
+    /** Entfernt die Karte sofort lokal; der Server-Abgleich läuft über die Warteschlange und klappt auch nach Offline. */
+    suspend fun deleteCard(cardId: Long) {
+        val card = dao.card(cardId) ?: return
+        dao.deleteCard(cardId)
+        dao.deleteAssignees(cardId)
+        dao.insertOp(PendingOp(kind = KIND_DELETE, cardId = cardId, boardId = card.boardId, fromStackId = card.stackId, toStackId = card.stackId, position = card.position, setDone = null))
+        runCatching { flushQueue() }
+    }
+
+    /** Nur online: legt die Karte an und lädt den Bestand neu. */
     suspend fun createCard(boardId: Long, stackId: Long, title: String, dueEpochDay: Long? = null) {
         val created = api.createCard(boardId, stackId, title.trim())
         refresh()
@@ -239,6 +248,11 @@ class DeckRepository(
     }
 
     private suspend fun execute(op: PendingOp) {
+        // Vor dem Nachschlagen: lokal gibt es die gelöschte Karte schon nicht mehr.
+        if (op.kind == KIND_DELETE) {
+            api.deleteCard(op.boardId, op.fromStackId, op.cardId)
+            return
+        }
         val card = dao.card(op.cardId) ?: return
         if (op.kind == KIND_MOVE && (op.fromStackId != op.toStackId || op.setDone == null)) {
             api.reorderCard(op.boardId, op.fromStackId, op.cardId, op.toStackId, op.position)
@@ -257,6 +271,7 @@ class DeckRepository(
     companion object {
         const val KIND_MOVE = "MOVE"
         const val KIND_UPDATE = "UPDATE"
+        const val KIND_DELETE = "DELETE"
         private const val KEY_DONE_FIELD = "server_has_done_field"
         private const val KEY_NC_LAST = "nc_last_notification_id"
 

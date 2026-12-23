@@ -174,6 +174,10 @@ class DeckApi(
             call("POST", "$base/boards/$boardId/stacks/$stackId/cards", buildJsonObject { put("title", title); put("type", "plain"); put("order", 999) }),
         )
 
+    suspend fun deleteCard(boardId: Long, stackId: Long, cardId: Long) {
+        call("DELETE", "$base/boards/$boardId/stacks/$stackId/cards/$cardId")
+    }
+
     /** Verschiebt eine Karte: [fromStackId] steht im Pfad, das Ziel im Body. */
     suspend fun reorderCard(boardId: Long, fromStackId: Long, cardId: Long, toStackId: Long, order: Int) {
         call("PUT", "$base/boards/$boardId/stacks/$fromStackId/cards/$cardId/reorder", buildJsonObject { put("order", order); put("stackId", toStackId) })

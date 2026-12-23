@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,9 +40,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.theo687.deck.ui.theme.DeckTheme
+
+/**
+ * Um so viel rückt die Leiste in den unteren Systemabstand hinein. Unter den Reitern sind 16 dp frei;
+ * iOS hält für den Home-Balken 34 pt frei, ohne Überlappung wird der Rand zu hoch.
+ */
+internal expect val tabBarInsetOverlap: Dp
 
 data class TabItem(val label: String, val icon: DrawableResource, val fill: DrawableResource, val badge: Int = 0)
 
@@ -51,7 +61,8 @@ data class TabItem(val label: String, val icon: DrawableResource, val fill: Draw
 fun TabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit) {
     val c = DeckTheme.colors
     val bg = MaterialTheme.colorScheme.background
-    BoxWithConstraints(Modifier.fillMaxWidth().background(c.head).navigationBarsPadding().height(82.dp).padding(horizontal = 36.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(c.head)
+        .windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets(bottom = tabBarInsetOverlap))).height(82.dp).padding(horizontal = 36.dp)) {
         val colW = maxWidth / items.size
         val x by animateDpAsState(colW * selected, tween(280, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "tab")
         Box(

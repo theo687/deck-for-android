@@ -98,6 +98,7 @@ fun CardDetailContent(
     onSave: (title: String, description: String, dueEpochDay: Long?) -> Unit,
     onMove: (stackId: Long) -> Unit,
     onTick: () -> Unit,
+    onDelete: () -> Unit,
     onComment: (String) -> Unit,
 ) {
     val c = DeckTheme.colors
@@ -105,6 +106,7 @@ fun CardDetailContent(
     var description by rememberSaveable(card.id) { mutableStateOf(card.description) }
     var due by rememberSaveable(card.id) { mutableStateOf(card.dueEpochDay) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
+    var askDelete by rememberSaveable { mutableStateOf(false) }
     var comment by rememberSaveable { mutableStateOf("") }
     var newItem by rememberSaveable { mutableStateOf("") }
     val dirty = title != card.title || description != card.description || due != card.dueEpochDay
@@ -275,11 +277,16 @@ fun CardDetailContent(
             if (dirty && title.isNotBlank()) {
                 PrimaryButton("Änderungen speichern", onClick = { onSave(title, description, due) }, modifier = Modifier.padding(top = 16.dp))
             }
+            TextButton(onClick = { askDelete = true }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp).heightIn(min = 48.dp)) {
+                Text("Karte löschen", color = c.err, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
         Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).drawBottomLine(c.line, top = true).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 22.dp)) {
             PrimaryButton(if (inDone) "Wieder öffnen" else "Als erledigt markieren", onClick = onTick)
         }
     }
+
+    if (askDelete) DeleteCardDialog(card.title, onConfirm = { askDelete = false; onDelete() }, onDismiss = { askDelete = false })
 
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = due?.let { it * 86_400_000L })

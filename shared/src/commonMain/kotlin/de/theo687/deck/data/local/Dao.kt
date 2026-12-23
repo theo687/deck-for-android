@@ -76,6 +76,8 @@ abstract class DeckDao {
     @Query("UPDATE cards SET title = :title, description = :description, dueEpochDay = :due WHERE id = :id")
     abstract suspend fun updateLocal(id: Long, title: String, description: String, due: Long?)
 
+    @Query("DELETE FROM cards WHERE id = :id") abstract suspend fun deleteCard(id: Long)
+    @Query("DELETE FROM card_assignees WHERE cardId = :cardId") abstract suspend fun deleteAssignees(cardId: Long)
     @Query("UPDATE cards SET labels = :labels WHERE id = :id") abstract suspend fun setCardLabels(id: Long, labels: String)
     @Query("DELETE FROM card_assignees WHERE cardId = :cardId AND uid = :uid") abstract suspend fun deleteAssignee(cardId: Long, uid: String)
 

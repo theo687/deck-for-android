@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -215,7 +218,7 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
                             title = board?.title ?: openBoardTitle, color = boardColor(board?.color, boards.indexOf(board)),
                             stacks = stacks, cards = cards, assignees = allAssignees, me = me, loading = refreshing, onRefresh = vm::refresh,
                             onBack = { openBoardId = null },
-                            onShift = vm::shiftCard, onMove = vm::moveCard,
+                            onShift = vm::shiftCard, onMove = vm::moveCard, onDelete = vm::deleteCard,
                             onOpenCard = { openCardId = it },
                             onCreate = { stackId, t, dueDay -> vm.createCard(boardId, stackId, t, dueDay) },
                             startWithNewCard = startNewCard, onNewCardStarted = { startNewCard = false },
@@ -256,7 +259,7 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
         }
     }
 
-    // Übergang ins Board: die Karte des Stapels fliegt auf Kopfgröße auf (260 ms), dann blendet sie aus.
+    // Übergang ins Board: die Karte des Stapels wächst zum ganzen Board (Kopf in Board-Farbe, darunter das Blatt), dann blendet sie aus.
     fly?.let { f -> BoardFly(f, onArrived = { openBoardId = f.boardId }, onDone = { fly = null }) }
 
     // Kartendetail als unteres Blatt (wie im Entwurf), über allem.
@@ -272,6 +275,8 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
         if (current != null) {
             ModalBottomSheet(
                 onDismissRequest = { openCardId = null },
+                // Ohne diesen Abstand liegt der Kopf unter iOS hinter Uhrzeit und Akkuanzeige.
+                modifier = Modifier.statusBarsPadding(),
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = MaterialTheme.colorScheme.background,
                 shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = null,
@@ -285,6 +290,7 @@ private fun MainShell(vm: MainViewModel, ui: DeckUiPlatform, widgetBoard: Pair<L
                     onSave = { t, d, due -> vm.updateCard(cardId, t, d, due) },
                     onMove = { vm.moveCard(cardId, it) },
                     onTick = { vm.toggleDone(cardId); openCardId = null },
+                    onDelete = { openCardId = null; vm.deleteCard(cardId) },
                     onComment = { vm.addComment(cardId, it) },
                 )
             }
@@ -328,17 +334,22 @@ private data class FlyState(val from: androidx.compose.ui.geometry.Rect, val col
 @Composable
 private fun BoardFly(f: FlyState, onArrived: () -> Unit, onDone: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val windowWidth = maxWidth
+    val windowHeight = maxHeight
     val density = androidx.compose.ui.platform.LocalDensity.current
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     val alpha = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(f) {
         progress.animateTo(1f, tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.3f, .8f, .3f, 1f)))
         onArrived()
-        alpha.animateTo(0f, tween(160))
+        // Erst ausblenden, wenn das Board darunter steht, sonst scheint die Liste durch.
+        alpha.animateTo(0f, tween(160, delayMillis = 120))
         onDone()
     }
-    val targetH = with(density) { 250.dp.toPx() }
+    val statusTop = WindowInsets.statusBars.getTop(density)
+    val headerH = statusTop + with(density) { 240.dp.toPx() }
+    val targetH = with(density) { windowHeight.toPx() }
     val targetW = with(density) { windowWidth.toPx() }
+    val sheet = MaterialTheme.colorScheme.background
     val p = progress.value
     fun mix(a: Float, b: Float) = a + (b - a) * p
     Box(
@@ -347,6 +358,14 @@ private fun BoardFly(f: FlyState, onArrived: () -> Unit, onDone: () -> Unit) = B
             .size(with(density) { mix(f.from.width, targetW).toDp() }, with(density) { mix(f.from.height, targetH).toDp() })
             .graphicsLayer { this.alpha = alpha.value }
             .clip(RoundedCornerShape((20f * (1f - p)).dp))
-            .background(f.color),
+            .background(f.color)
+            .drawBehind {
+                // Das Blatt unter dem Kopf kommt während des Flugs dazu.
+                if (size.height > headerH) drawRoundRect(
+                    sheet, topLeft = androidx.compose.ui.geometry.Offset(0f, headerH),
+                    size = androidx.compose.ui.geometry.Size(size.width, size.height - headerH + 26.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(26.dp.toPx()), alpha = p,
+                )
+            },
     )
 }
