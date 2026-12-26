@@ -188,7 +188,10 @@ class MainViewModel(private val platform: DeckPlatform) : ViewModel() {
 
     fun updateCard(cardId: Long, title: String, description: String, dueEpochDay: Long?) {
         val repo = repository.value ?: return
-        viewModelScope.launch { repo.updateCard(cardId, title, description, dueEpochDay) }
+        viewModelScope.launch {
+            val status = repo.updateCard(cardId, title, description, dueEpochDay)
+            if (status != null) _events.emit(UiEvent.Message("Der Server hat die Änderung abgelehnt (HTTP $status)"))
+        }
     }
 
     fun createCard(boardId: Long, stackId: Long, title: String, dueEpochDay: Long? = null) = online("Karte konnte nicht angelegt werden (offline?)") {

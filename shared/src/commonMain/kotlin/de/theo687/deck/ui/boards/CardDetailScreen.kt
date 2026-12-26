@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,8 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,13 +111,28 @@ fun CardDetailContent(
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var comment by rememberSaveable { mutableStateOf("") }
     var newItem by rememberSaveable { mutableStateOf("") }
+    // Stand, auf dem die Eingaben aufsetzen: Änderungen vom Server übernehmen, solange hier nichts bearbeitet wurde.
+    var baseTitle by rememberSaveable(card.id) { mutableStateOf(card.title) }
+    var baseDescription by rememberSaveable(card.id) { mutableStateOf(card.description) }
+    var baseDue by rememberSaveable(card.id) { mutableStateOf(card.dueEpochDay) }
+    LaunchedEffect(card.title, card.description, card.dueEpochDay) {
+        if (title == baseTitle) title = card.title
+        if (description == baseDescription) description = card.description
+        if (due == baseDue) due = card.dueEpochDay
+        baseTitle = card.title; baseDescription = card.description; baseDue = card.dueEpochDay
+    }
     val dirty = title != card.title || description != card.description || due != card.dueEpochDay
+    // Beim Schließen (X, Wischen, Zurück) geht nichts verloren: offene Eingaben werden gespeichert.
+    val saveOpenEdits by rememberUpdatedState {
+        if (title != baseTitle || description != baseDescription || due != baseDue) onSave(title.ifBlank { card.title }, description, due)
+    }
+    DisposableEffect(card.id) { onDispose { saveOpenEdits() } }
     val today = DueDay.today()
     val labels = card.labels.split('\u001f').filter { it.isNotBlank() }
     val inDone = card.done || stacks.firstOrNull { it.id == card.stackId }?.let { isDoneStack(it.title) } == true
     val names = people.map { it.displayName }
 
-    Column(Modifier.fillMaxWidth().fillMaxHeight().navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().fillMaxHeight().navigationBarsPadding().imePadding()) {
         // Kopf in der Farbe des Boards
         Column(Modifier.fillMaxWidth().background(boardColor).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -237,6 +256,9 @@ fun CardDetailContent(
 
             SheetLabel("Beschreibung")
             DeckField(description, { description = it }, "Beschreibung (Markdown)", height = 110.dp, singleLine = false, imeAction = androidx.compose.ui.text.input.ImeAction.Default)
+            if (description != card.description) {
+                PrimaryButton("Beschreibung speichern", onClick = { onSave(title.ifBlank { card.title }, description, due) }, modifier = Modifier.padding(top = 10.dp))
+            }
 
             if (attachments.isNotEmpty()) {
                 SheetLabel("Anhänge")

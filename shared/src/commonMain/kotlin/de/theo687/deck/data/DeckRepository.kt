@@ -158,11 +158,17 @@ class DeckRepository(
         runCatching { flushQueue() }
     }
 
-    suspend fun updateCard(cardId: Long, title: String, description: String, dueEpochDay: Long?) {
-        val card = dao.card(cardId) ?: return
+    /** HTTP-Status der letzten vom Server abgelehnten Änderung. */
+    private var rejectedStatus: Int? = null
+
+    /** Gibt den HTTP-Status zurück, falls der Server eine Änderung abgelehnt hat, sonst null. */
+    suspend fun updateCard(cardId: Long, title: String, description: String, dueEpochDay: Long?): Int? {
+        val card = dao.card(cardId) ?: return null
         dao.updateLocal(cardId, title.trim(), description, dueEpochDay)
         dao.insertOp(PendingOp(kind = KIND_UPDATE, cardId = cardId, boardId = card.boardId, fromStackId = card.stackId, toStackId = card.stackId, position = card.position, setDone = null))
+        rejectedStatus = null
         runCatching { flushQueue() }
+        return rejectedStatus
     }
 
     /** Nur online: legt die Karte an und lädt den Bestand neu. */
@@ -230,6 +236,7 @@ class DeckRepository(
                 dao.deleteOp(op.id)
             } catch (e: DeckApiException) {
                 dao.deleteOp(op.id)
+                rejectedStatus = e.code
                 dropped++
             } catch (e: IOException) {
                 return dropped
